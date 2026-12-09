@@ -8,18 +8,27 @@ import { renderSidePanel } from '../main.mjs'
 function loadPanel(preference, browserLanguage) {
   const html = renderSidePanel(preference)
   const nodes = new Map()
+  const createElement = () => ({
+    children: [],
+    append(...children) { this.children.push(...children) },
+    appendChild(child) { this.append(child) },
+    addEventListener() {},
+  })
   const document = {
+    createElement,
     documentElement: {},
     querySelector(selector) {
-      if (!nodes.has(selector)) nodes.set(selector, {})
+      if (!nodes.has(selector)) nodes.set(selector, createElement())
       return nodes.get(selector)
     },
     getElementById(id) { return this.querySelector('#' + id) },
   }
-  // Execute the actual panel startup, without network or workspace actions.
-  const script = /<script>\n([\s\S]*?)\n<\/script>/.exec(html)[1].split('const token =')[0]
-  runInContext(script, createContext({ document, navigator: { language: browserLanguage } }))
-  return { html, document, nodes }
+  // Register the real panel controls without starting the polling loop.
+  const script = /<script>\n([\s\S]*?)\n<\/script>/.exec(html)[1].split('\ntick()\n')[0]
+  const context = createContext({ document, window: {}, navigator: { language: browserLanguage }, location: { search: '' }, URLSearchParams })
+  runInContext(script, context)
+  const makeToolsRow = runInContext('makeToolsRow', context)
+  return { html, document, nodes, makeToolsRow }
 }
 
 it('preserves exact upstream Simplified Chinese headings and controls', () => {
@@ -31,6 +40,22 @@ it('preserves exact upstream Simplified Chinese headings and controls', () => {
   assert.equal(nodes.get('#probeAll').textContent, '全部测速')
   assert.equal(nodes.get('#resetHealth').textContent, '清除冷却')
   assert.equal(nodes.get('#sessionList').textContent, '暂无会话')
+})
+
+it('renders all three direct-tool modes in each locale and marks the selected mode', () => {
+  const modes = ['off', 'web_readonly', 'full']
+  const cases = [
+    ['zh-CN', ['关闭', '联网+只读', '联网+读写']],
+    ['vi', ['Tắt', 'Web + chỉ đọc', 'Web + đọc/ghi']],
+  ]
+  for (const [locale, labels] of cases) {
+    const { makeToolsRow } = loadPanel(locale)
+    for (const [index, mode] of modes.entries()) {
+      const buttons = makeToolsRow(mode).children[1].children
+      assert.deepEqual(buttons.map(button => button.textContent), labels, locale)
+      assert.deepEqual(buttons.map(button => button.className), modes.map((_, i) => i === index ? 'btn active' : 'btn'))
+    }
+  }
 })
 
 it('uses the saved locale before the browser, and falls back safely', async () => {

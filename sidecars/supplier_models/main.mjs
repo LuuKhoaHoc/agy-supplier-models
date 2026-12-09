@@ -105,7 +105,7 @@ function makeToolsRow(currentMode) {
   left.append(el('div', '', t("直连工具能力")), el('div', 'muted', t("聊天框选第三方模型时生效")))
   const btns = el('div', 'btns')
   const modes = [
-    ['off', '关闭'],
+    ['off', t("关闭")],
     ['web_readonly', t("联网+只读")],
     ['full', t("联网+读写")],
   ]
