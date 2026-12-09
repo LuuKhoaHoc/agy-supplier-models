@@ -6,6 +6,7 @@ import { loadHealthStore, resetHealth } from './health.mjs'
 import { createSupplierInjector } from './injector.mjs'
 import { saveMixConfig } from './mix_settings.mjs'
 import { loadCatalog, probeModel, publicCatalog } from './provider.mjs'
+import { localeExpression, readPreferredLocale } from './i18n.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
@@ -24,7 +25,8 @@ export function parseWorkspaceUri(uriOrPath) {
   return raw
 }
 
-export const SIDE_PANEL_HTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+export function renderSidePanel(preferredLocale) {
+  return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>供应商模型控制台</title><script src="/preload.js"></script><style>
 *{box-sizing:border-box}body{margin:0;padding:14px;background:var(--background,#141414);color:var(--foreground,#eaeaea);font:12px/1.5 "Google Sans Flex",system-ui,"Microsoft YaHei UI",sans-serif}
 .card{border:1px solid var(--border,rgba(128,128,128,.24));border-radius:12px;padding:12px;margin-bottom:10px;background:var(--card,rgba(255,255,255,.03))}
@@ -51,6 +53,13 @@ code{font:11px ui-monospace,Consolas,monospace;color:var(--foreground,#eee);word
 <div class="card"><div class="head"><h2>模型健康与测速</h2><div class="btns"><button id="probeAll" type="button" class="btn">全部测速</button><button id="resetHealth" type="button" class="btn">清除冷却</button></div></div><div id="probeNote" class="muted"></div><div id="healthList"></div></div>
 <div class="card"><div class="head"><h2>近期子 Agent 会话</h2></div><div id="sessionList" class="muted">暂无会话</div></div>
 <script>
+const { locale, t, diagnostic } = ${localeExpression(preferredLocale)}
+document.documentElement.lang = locale
+document.title = t('供应商模型控制台')
+for (const [selector, label] of Object.entries({"h1": "供应商模型控制台", "#statusMain": "读取状态中…", ".card:nth-of-type(2) h2": "模型健康与测速", "#probeAll": "全部测速", "#resetHealth": "清除冷却", ".card:nth-of-type(3) h2": "近期子 Agent 会话", "#sessionList": "暂无会话"})) {
+  document.querySelector(selector).textContent = t(label)
+}
+const statusLabel = value => value == null ? '' : t(value)
 const token = new URLSearchParams(location.search).get('token') || ''
 let probing = false
 async function postApi(path, body) {
@@ -85,7 +94,7 @@ function makeSwitch(key, title, note, checked) {
   btn.addEventListener('click', async () => {
     btn.disabled = true
     try { await postApi('/api/mix', { [key]: !checked }); await tick() }
-    catch (e) { document.getElementById('probeNote').textContent = '开关更新失败：' + e.message }
+    catch (e) { document.getElementById('probeNote').textContent = t("开关更新失败：") + e.message }
     finally { btn.disabled = false }
   })
   return btn
@@ -93,12 +102,12 @@ function makeSwitch(key, title, note, checked) {
 function makeToolsRow(currentMode) {
   const wrap = el('div', 'tools-seg')
   const left = el('div')
-  left.append(el('div', '', '直连工具能力'), el('div', 'muted', '聊天框选第三方模型时生效'))
+  left.append(el('div', '', t("直连工具能力")), el('div', 'muted', t("聊天框选第三方模型时生效")))
   const btns = el('div', 'btns')
   const modes = [
     ['off', '关闭'],
-    ['web_readonly', '联网+只读'],
-    ['full', '联网+读写'],
+    ['web_readonly', t("联网+只读")],
+    ['full', t("联网+读写")],
   ]
   for (const [val, label] of modes) {
     const b = el('button', 'btn' + (currentMode === val ? ' active' : ''), label)
@@ -106,7 +115,7 @@ function makeToolsRow(currentMode) {
     b.addEventListener('click', async () => {
       b.disabled = true
       try { await postApi('/api/mix', { chatToolsMode: val }); await tick() }
-      catch (e) { document.getElementById('probeNote').textContent = '更新失败：' + e.message }
+      catch (e) { document.getElementById('probeNote').textContent = t("更新失败：") + e.message }
       finally { b.disabled = false }
     })
     btns.appendChild(b)
@@ -127,37 +136,37 @@ function renderHealth(d) {
       const cooling = h?.cooldownUntil > now
       const dotCls = cooling ? 'warn' : (h?.status === 'ok' ? 'ok' : (h?.status === 'error' ? 'bad' : ''))
       const statusText = cooling
-        ? ('冷却 ' + Math.max(1, Math.ceil((h.cooldownUntil - now) / 60000)) + 'm')
-        : (h?.ewmaMs ? (h.ewmaMs + 'ms') : (h?.status === 'error' ? '失败' : '未测'))
+        ? (t("冷却 ") + Math.max(1, Math.ceil((h.cooldownUntil - now) / 60000)) + 'm')
+        : (h?.ewmaMs ? (h.ewmaMs + 'ms') : (h?.status === 'error' ? t("失败") : t("未测")))
       const row = el('div', 'model-row')
       const nameWrap = el('div', 'model-name')
       nameWrap.append(el('span', 'dot ' + (dotCls || '')), el('span', '', m))
-      if (h?.lastError) row.title = h.lastError
+      if (h?.lastError) row.title = diagnostic(h.lastError)
       const right = el('div', 'btns')
       right.appendChild(el('span', 'badge', statusText))
-      const pBtn = el('button', 'btn', '测速')
+      const pBtn = el('button', 'btn', t("测速"))
       pBtn.type = 'button'
       pBtn.addEventListener('click', async () => {
         pBtn.disabled = true
-        pBtn.textContent = '测速中'
+        pBtn.textContent = t("测速中")
         try { await postApi('/api/probe', { ref }); await tick() }
-        catch (e) { document.getElementById('probeNote').textContent = '测速失败：' + e.message }
-        finally { pBtn.disabled = false; pBtn.textContent = '测速' }
+        catch (e) { document.getElementById('probeNote').textContent = t("测速失败：") + e.message }
+        finally { pBtn.disabled = false; pBtn.textContent = t("测速") }
       })
       right.appendChild(pBtn)
       row.append(nameWrap, right)
       nodes.push(row)
     }
   }
-  box.replaceChildren(...(nodes.length ? nodes : [el('div', 'muted', '未加载到供应商模型')]))
+  box.replaceChildren(...(nodes.length ? nodes : [el('div', 'muted', t("未加载到供应商模型"))]))
 }
 function renderSessions(d) {
   const box = document.getElementById('sessionList')
   const list = d.sessions || []
-  if (!list.length) { box.replaceChildren(el('div', 'muted', '暂无第三方子 Agent 会话')); return }
+  if (!list.length) { box.replaceChildren(el('div', 'muted', t("暂无第三方子 Agent 会话"))); return }
   const nodes = list.slice(0, 6).map(s => {
     const dotCls = s.status === 'completed' ? 'ok' : (s.status === 'error' ? 'bad' : 'warn')
-    const desc = (s.status || '') + ' · ' + (s.toolCalls || 0) + '步 · 改' + ((s.filesModified || []).length) + '文件'
+    const desc = statusLabel(s.status) + ' · ' + (s.toolCalls || 0) + t("步 · 改") + ((s.filesModified || []).length) + t("文件")
     return makeRow(s.ref || s.sessionId, desc, dotCls)
   })
   box.replaceChildren(...nodes)
@@ -168,26 +177,26 @@ async function tick() {
     document.getElementById('ver').textContent = 'v' + (d.version || '')
     const ok = d.cdpState === 'ok'
     const mainNodes = [
-      makeRow('调试端口', d.cdpState || 'unknown', ok ? 'ok' : 'bad'),
-      makeRow('已注入页面', d.installedPages ?? 0),
-      makeRow('当前工作区', d.activeWorkspace || '未打开文件夹（仅联网）'),
-      makeRow('供应商 / 模型', (d.providers?.length ?? 0) + ' / ' + (d.models ?? 0)),
-      makeRow('最近直连调用', d.lastRequest ? (d.lastRequest.status + ' · ' + (d.lastRequest.ms || 0) + 'ms' + (d.lastRequest.ref ? ' (' + d.lastRequest.ref + ')' : '')) : '尚未调用'),
+      makeRow(t("调试端口"), statusLabel(d.cdpState || 'unknown'), ok ? 'ok' : 'bad'),
+      makeRow(t("已注入页面"), d.installedPages ?? 0),
+      makeRow(t("当前工作区"), d.activeWorkspace || t("未打开文件夹（仅联网）")),
+      makeRow(t("供应商 / 模型"), (d.providers?.length ?? 0) + ' / ' + (d.models ?? 0)),
+      makeRow(t("最近直连调用"), d.lastRequest ? (statusLabel(d.lastRequest.status) + ' · ' + (d.lastRequest.ms || 0) + 'ms' + (d.lastRequest.ref ? ' (' + d.lastRequest.ref + ')' : '')) : t("尚未调用")),
     ]
-    if (d.lastRequest?.error) mainNodes.push(el('div', 'err', '最近请求错误：' + d.lastRequest.error))
-    if (d.lastError) mainNodes.push(el('div', 'err', String(d.lastError)))
+    if (d.lastRequest?.error) mainNodes.push(el('div', 'err', t("最近请求错误：") + diagnostic(d.lastRequest.error)))
+    if (d.lastError) mainNodes.push(el('div', 'err', diagnostic(d.lastError)))
     document.getElementById('statusMain').replaceChildren(...mainNodes)
 
     const mix = d.mixConfig || {}
     document.getElementById('mixBox').replaceChildren(
-      makeSwitch('blindReviewMix', '多模型并发盲评混合第三方', '主力模型自主择机调用 supplier_parallel', Boolean(mix.blindReviewMix)),
-      makeSwitch('swarmMix', '蜂群模式混合启用第三方', '蜂群/多智能体自主混合分工', Boolean(mix.swarmMix)),
+      makeSwitch('blindReviewMix', t("多模型并发盲评混合第三方"), t("主力模型自主择机调用 supplier_parallel"), Boolean(mix.blindReviewMix)),
+      makeSwitch('swarmMix', t("蜂群模式混合启用第三方"), t("蜂群/多智能体自主混合分工"), Boolean(mix.swarmMix)),
       makeToolsRow(mix.chatToolsMode || 'web_readonly'),
     )
     renderHealth(d)
     renderSessions(d)
   } catch (e) {
-    document.getElementById('statusMain').textContent = '状态读取失败：' + (e?.message || e)
+    document.getElementById('statusMain').textContent = t("状态读取失败：") + (e?.message || e)
   }
 }
 document.getElementById('probeAll').addEventListener('click', async () => {
@@ -196,14 +205,14 @@ document.getElementById('probeAll').addEventListener('click', async () => {
   const btn = document.getElementById('probeAll')
   const note = document.getElementById('probeNote')
   btn.disabled = true
-  note.textContent = '正在并发探测所有可用模型…'
+  note.textContent = t("正在并发探测所有可用模型…")
   try {
     const res = await postApi('/api/probe', {})
     const okN = (res.results || []).filter(r => r.ok).length
-    note.textContent = '测速完成：' + okN + '/' + (res.results || []).length + ' 可用'
+    note.textContent = t("测速完成：") + okN + '/' + (res.results || []).length + t(" 可用")
     await tick()
   } catch (e) {
-    note.textContent = '测速失败：' + e.message
+    note.textContent = t("测速失败：") + e.message
   } finally {
     probing = false
     btn.disabled = false
@@ -211,7 +220,7 @@ document.getElementById('probeAll').addEventListener('click', async () => {
 })
 document.getElementById('resetHealth').addEventListener('click', async () => {
   await postApi('/api/health/reset', {})
-  document.getElementById('probeNote').textContent = '已清除全部冷却与健康缓存'
+  document.getElementById('probeNote').textContent = t("已清除全部冷却与健康缓存")
   await tick()
 })
 if (window.sidecar?.onWorkspaceChange) {
@@ -222,6 +231,9 @@ if (window.sidecar?.onWorkspaceChange) {
 tick()
 setInterval(tick, 3000)
 </script></body></html>`
+}
+
+export const SIDE_PANEL_HTML = renderSidePanel()
 
 async function probeAllCatalog(providers) {
   const targets = publicCatalog(providers).flatMap(p => p.models.map(m => m.ref))
@@ -238,7 +250,8 @@ async function probeAllCatalog(providers) {
 }
 
 if (isMain) {
-  const injector = createSupplierInjector()
+  const preferredLocale = readPreferredLocale()
+  const injector = createSupplierInjector({ preferredLocale })
   console.log('[agy-supplier] sidecar started')
 
   const status = () => {
@@ -258,7 +271,7 @@ if (isMain) {
     try {
       const { SidecarApp } = await import('sidecar_sdk')
       const app = new SidecarApp()
-      app.page('/', () => SIDE_PANEL_HTML)
+      app.page('/', () => renderSidePanel(preferredLocale))
       app.api('/api/status', status, 'GET')
       app.api('/api/workspace', data => {
         const first = Array.isArray(data?.workspaceUris) ? data.workspaceUris[0] : data?.cwd

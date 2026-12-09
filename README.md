@@ -69,6 +69,8 @@ git clone https://github.com/holoiallo/agy-supplier-models.git "$HOME/.gemini/co
 - `~/.gemini/antigravity/plugin_data/agy-powertools/ai-providers.json`
 - `~/.gemini/antigravity/plugin_data/agy-supplier-models/config.json`
 
+可在插件自己的 `config.json` 中添加 `"locale": "vi"` 或 `"locale": "zh-CN"`，在下次启动 sidecar 时生效。未配置或不支持的值会使用界面语言；不支持的界面语言回退到简体中文。不影响搜索区域、模型提示词或已保存的对话。
+
 在 `sidecars/supplier_models` 目录执行自动化测试：
 
 ```bash
