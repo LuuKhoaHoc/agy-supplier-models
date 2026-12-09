@@ -1,6 +1,6 @@
-(({ locale, t, diagnostic }) => {
+(({ locale, setting, t, diagnostic }) => {
   const VERSION = '1.6.1'
-  if (globalThis.__agySupplier?.version === VERSION && globalThis.__agySupplier.locale === locale) { globalThis.__agySupplier.ping?.(); return 'already-installed' }
+  if (globalThis.__agySupplier?.version === VERSION && globalThis.__agySupplier.locale === locale && globalThis.__agySupplier.localeSetting === setting) { globalThis.__agySupplier.ping?.(); return 'already-installed' }
   globalThis.__agySupplier?.dispose?.()
 
   const MIX_KEY = 'agySupplierMixConfig'
@@ -1436,6 +1436,7 @@
   const hostApi = {
     version: VERSION,
     locale,
+    localeSetting: setting,
     setCatalog(catalog) {
       state.catalog = Array.isArray(catalog) ? catalog : []
       state.lastConversationId = conversationId()

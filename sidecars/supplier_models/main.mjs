@@ -10,7 +10,7 @@ import { localeExpression, readPreferredLocale } from './i18n.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
-const CORE_FILES = /^(?:main\.mjs|injector\.mjs|provider\.mjs|mix_settings\.mjs|health\.mjs|web_tools\.mjs|agent\.mjs|agent_tools\.mjs|runtime\.js|package\.json)$/i
+const CORE_FILES = /^(?:main\.mjs|injector\.mjs|provider\.mjs|mix_settings\.mjs|health\.mjs|web_tools\.mjs|agent\.mjs|agent_tools\.mjs|runtime\.js|i18n(?:-vi)?\.mjs|package\.json)$/i
 const isMain = (() => {
   try { return Boolean(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)) }
   catch { return false }
@@ -49,14 +49,14 @@ code{font:11px ui-monospace,Consolas,monospace;color:var(--foreground,#eee);word
 .model-name{display:flex;align-items:center;min-width:0;flex:1}.model-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge{font-size:10px;color:var(--muted-foreground,#8d8d8d);white-space:nowrap}
 </style></head><body>
-<div class="card"><div class="head"><h1>供应商模型控制台</h1><span id="ver" class="muted"></span></div><div id="statusMain" class="muted">读取状态中…</div><div id="mixBox" style="margin-top:8px;border-top:1px solid var(--border,rgba(128,128,128,.16));padding-top:6px"></div></div>
-<div class="card"><div class="head"><h2>模型健康与测速</h2><div class="btns"><button id="probeAll" type="button" class="btn">全部测速</button><button id="resetHealth" type="button" class="btn">清除冷却</button></div></div><div id="probeNote" class="muted"></div><div id="healthList"></div></div>
-<div class="card"><div class="head"><h2>近期子 Agent 会话</h2></div><div id="sessionList" class="muted">暂无会话</div></div>
+<div class="card"><div class="head"><h1 id="panelTitle">供应商模型控制台</h1><span id="ver" class="muted"></span></div><div id="statusMain" class="muted">读取状态中…</div><div id="mixBox" style="margin-top:8px;border-top:1px solid var(--border,rgba(128,128,128,.16));padding-top:6px"></div></div>
+<div class="card"><div class="head"><h2 id="healthTitle">模型健康与测速</h2><div class="btns"><button id="probeAll" type="button" class="btn">全部测速</button><button id="resetHealth" type="button" class="btn">清除冷却</button></div></div><div id="probeNote" class="muted"></div><div id="healthList"></div></div>
+<div class="card"><div class="head"><h2 id="sessionTitle">近期子 Agent 会话</h2></div><div id="sessionList" class="muted">暂无会话</div></div>
 <script>
 const { locale, t, diagnostic } = ${localeExpression(preferredLocale)}
 document.documentElement.lang = locale
 document.title = t('供应商模型控制台')
-for (const [selector, label] of Object.entries({"h1": "供应商模型控制台", "#statusMain": "读取状态中…", ".card:nth-of-type(2) h2": "模型健康与测速", "#probeAll": "全部测速", "#resetHealth": "清除冷却", ".card:nth-of-type(3) h2": "近期子 Agent 会话", "#sessionList": "暂无会话"})) {
+for (const [selector, label] of Object.entries({"#panelTitle": "供应商模型控制台", "#statusMain": "读取状态中…", "#healthTitle": "模型健康与测速", "#probeAll": "全部测速", "#resetHealth": "清除冷却", "#sessionTitle": "近期子 Agent 会话", "#sessionList": "暂无会话"})) {
   document.querySelector(selector).textContent = t(label)
 }
 const statusLabel = value => value == null ? '' : t(value)

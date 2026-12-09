@@ -26,7 +26,7 @@ it('preserves exact upstream Simplified Chinese headings and controls', () => {
   const { document, nodes } = loadPanel(undefined, 'en-US')
   assert.equal(document.documentElement.lang, 'zh-CN')
   assert.equal(document.title, '供应商模型控制台')
-  assert.equal(nodes.get('h1').textContent, '供应商模型控制台')
+  assert.equal(nodes.get('#panelTitle').textContent, '供应商模型控制台')
   assert.equal(nodes.get('#statusMain').textContent, '读取状态中…')
   assert.equal(nodes.get('#probeAll').textContent, '全部测速')
   assert.equal(nodes.get('#resetHealth').textContent, '清除冷却')

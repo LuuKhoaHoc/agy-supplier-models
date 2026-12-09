@@ -7,7 +7,7 @@ import { defaultHealthStore, recordFailure, recordSuccess } from './health.mjs'
 import { defaultMixStore, loadMixConfig, saveMixConfig } from './mix_settings.mjs'
 import { loadCatalog, publicCatalog, resolveModelRef, streamCompletion, streamTurnWithTools } from './provider.mjs'
 
-import { renderSupplierRuntime } from './i18n.mjs'
+import { normalizePreferredLocale, renderSupplierRuntime } from './i18n.mjs'
 
 const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
 
@@ -187,11 +187,13 @@ export function createSupplierInjector({
   }
 
   const runtime = renderSupplierRuntime(preferredLocale)
+  const expectedSetting = JSON.stringify(normalizePreferredLocale(preferredLocale))
+  const runtimeMarker = `globalThis.__agySupplier?.localeSetting === ${expectedSetting} ? globalThis.__agySupplier.version : null`
 
   async function install(entry) {
     await entry.cdp.send('Runtime.enable', {}).catch(() => {})
     await entry.cdp.send('Runtime.addBinding', { name: '__agySupplierBridge' }).catch(() => {})
-    const marker = await evaluate(entry, 'globalThis.__agySupplier?.locale ? globalThis.__agySupplier.version : null').catch(() => null)
+    const marker = await evaluate(entry, runtimeMarker).catch(() => null)
     if (marker !== VERSION) {
       await evaluate(entry, runtime)
     }
@@ -509,7 +511,7 @@ export function createSupplierInjector({
           }
           entry.title = target.title || entry.title
           entry.url = target.url || entry.url
-          const marker = await evaluate(entry, 'globalThis.__agySupplier?.locale ? globalThis.__agySupplier.version : null').catch(() => null)
+          const marker = await evaluate(entry, runtimeMarker).catch(() => null)
           if (marker !== VERSION) {
             entry.injected = false
             catalogSignature.delete(entry.id)

@@ -53,9 +53,10 @@ export function createLocale(preferred, language, messages = VI, diagnostics = V
 
 // Only the normalized setting and checked-in strings are passed to either browser surface.
 const scriptJson = value => JSON.stringify(value).replace(/</g, '\\u003c')
+export const normalizePreferredLocale = preferred => createLocale(preferred, '', {}, {}).setting
+
 export function localeExpression(preferred) {
-  // Pass an empty preference for unsupported values so the browser gets the next choice.
-  const { setting } = createLocale(preferred, '', {}, {})
+  const setting = normalizePreferredLocale(preferred)
   return `(${createLocale.toString()})(${scriptJson(setting)}, globalThis.navigator?.language, ${scriptJson(VI)}, ${scriptJson(VI_DIAGNOSTICS)})`
 }
 
