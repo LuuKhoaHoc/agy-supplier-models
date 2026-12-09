@@ -288,7 +288,7 @@ export async function webSearch({ query, maxResults = 6, timeoutMs = 12_000, fet
       const html = await res.text()
       const results = parseBingResults(html, limit)
       if (results.length) return { ok: true, query: q, source: 'bing', results }
-      errors.push('bing: 0 results')
+      errors.push('bing: 无结果')
     } else {
       errors.push(`bing: HTTP ${res.status}`)
     }
@@ -303,7 +303,7 @@ export async function webSearch({ query, maxResults = 6, timeoutMs = 12_000, fet
       const html = await res.text()
       const results = parseDuckDuckGoResults(html, limit)
       if (results.length) return { ok: true, query: q, source: 'duckduckgo', results }
-      errors.push('duckduckgo: 0 results')
+      errors.push('duckduckgo: 无结果')
     } else {
       errors.push(`duckduckgo: HTTP ${res.status}`)
     }
@@ -325,7 +325,7 @@ export async function webSearch({ query, maxResults = 6, timeoutMs = 12_000, fet
         snippet: String(descs[i] || ''),
       })).filter(r => isPublicResultUrl(r.url))
       if (results.length) return { ok: true, query: q, source: 'wikipedia', results }
-      errors.push('wikipedia: 0 results')
+      errors.push('wikipedia: 无结果')
     } else {
       errors.push(`wikipedia: HTTP ${res.status}`)
     }
